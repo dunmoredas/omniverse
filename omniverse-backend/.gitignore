@@ -1,0 +1,7 @@
+target
+uploads
+.env
+Cargo.lock
+omniverse.db
+test_backend.sh
+.DS_Store
