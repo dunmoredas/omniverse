@@ -116,13 +116,18 @@ export default function DashboardPage() {
 
   // Generate trend data based on actual stats
   const generateTrendData = (currentValue, dataPoints = 30) => {
-    const baseValue = Math.max(1, currentValue * 0.3); // Start from 30% of current value
-    const step = (currentValue - baseValue) / (dataPoints - 1);
+    // Ensure we have valid data
+    const validValue = Math.max(0.01, currentValue || 0.01);
+    const baseValue = Math.max(0.01, validValue * 0.3);
+    const step = (validValue - baseValue) / (dataPoints - 1);
     
-    return Array.from({ length: dataPoints }, (_, i) => 
-      Math.round(baseValue + (step * i))
-    );
-  };
+    const data = Array.from({ length: dataPoints }, (_, i) => {
+        const value = baseValue + (step * i);
+        return Math.max(0.01, Math.round(value * 100) / 100); // Round to 2 decimals
+    });
+    
+    return data;
+   };
 
   // DELETE FUNCTION
   const handleDeleteNFT = async (nftId) => {
@@ -294,166 +299,74 @@ export default function DashboardPage() {
 
         {tabValue === 0 && (
           <Stack direction="row" spacing={3} sx={{ justifyContent: "space-evenly", alignItems: "center", flexWrap: "wrap", rowGap: 3 }}>
-            {/* Stats Papers with Line Charts */}
-            {Object.entries(chartData).map(([key, item], idx) => (
-              <Paper
-                key={idx}
-                sx={{ 
-                  backgroundColor: "rgba(255,255,255,0.12)", 
-                  p: 4, 
-                  width: 420, 
-                  height: 300,
-                  display: 'flex',
-                  flexDirection: 'column'
-                }}
-              >
-                <Typography variant="h6" sx={{ fontWeight: "bold" }}>
-                  {item.title}
-                </Typography>
-                <Typography variant="h4" sx={{ color: item.color, fontWeight: 600 }}>
-                  {item.value}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Last 30 days
-                </Typography>
-                
-                {/* Trend indicator */}
-                <Typography variant="body2" sx={{ color: item.color, fontWeight: "bold", mt: 1 }}>
-                  {item.trend}
-                </Typography>
+              {/* Stats Papers with Line Charts */}
+              {Object.entries(chartData).map(([key, item], idx) => {
+                  // Ensure trendData has the correct length
+                  const trendData = item.trendData && item.trendData.length === 30 
+                      ? item.trendData 
+                      : Array(30).fill(item.value || 0);
+                  
+                  return (
+                      <Paper
+                          key={idx}
+                          sx={{ 
+                              backgroundColor: "rgba(255,255,255,0.12)", 
+                              p: 4, 
+                              width: 420, 
+                              height: 300,
+                              display: 'flex',
+                              flexDirection: 'column'
+                          }}
+                      >
+                          <Typography variant="h6" sx={{ fontWeight: "bold" }}>
+                              {item.title}
+                          </Typography>
+                          <Typography variant="h4" sx={{ color: item.color, fontWeight: 600 }}>
+                              {item.value}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                              Last 30 days
+                          </Typography>
+                          
+                          <Typography variant="body2" sx={{ color: item.color, fontWeight: "bold", mt: 1 }}>
+                              {item.trend}
+                          </Typography>
 
-                {/* Line Chart */}
-                <Box sx={{ flex: 1, display: 'flex', alignItems: 'flex-end', mt: 2 }}>
-                  <LineChart
-                    width={350}
-                    height={150}
-                    series={[
-                      {
-                        data: item.trendData,
-                        color: item.color,
-                        curve: "linear",
-                        showMark: false,
-                        area: true,
-                      },
-                    ]}
-                    xAxis={[{ 
-                      scaleType: "point", 
-                      data: Array.from({length: 30}, (_, i) => i + 1),
-                      hideTooltip: true,
-                    }]}
-                    yAxis={[{ hideTooltip: true }]}
-                    grid={{ horizontal: true, vertical: false }}
-                    margin={{ left: 10, right: 10, top: 10, bottom: 10 }}
-                    disableAxisListener
-                    sx={{
-                      '& .MuiAreaElement-root': {
-                        fill: `${item.color}20`,
-                      },
-                      '& .MuiChartsAxis-bottom .MuiChartsAxis-tickLabel': {
-                        display: 'none',
-                      },
-                      '& .MuiChartsAxis-left .MuiChartsAxis-tickLabel': {
-                        display: 'none',
-                      },
-                      '& .MuiChartsGrid-root': {
-                        stroke: 'rgba(0,0,0,0.1)',
-                      }
-                    }}
-                  />
-                </Box>
-              </Paper>
-            ))}
-
-            {/* Additional Charts */}
-            {/* Minting Activity Chart */}
-            <Paper
-              sx={{
-                p: 3,
-                backgroundColor: "rgba(255,255,255,0.12)",
-                width: 600,
-                height: 300
-              }}
-            >
-              <Typography variant="h6" sx={{ fontWeight: "bold", mb: 2 }}>
-                Minting Activity (Last 30 Days)
-              </Typography>
-              <LineChart
-                height={200}
-                series={[
-                  {
-                    data: generateTrendData(stats.totalMinted, 7),
-                    color: "#ff9800",
-                    label: "Daily Mints",
-                    curve: "linear",
-                  },
-                ]}
-                xAxis={[{ 
-                  scaleType: "point", 
-                  data: ["Week 1", "Week 2", "Week 3", "Week 4", "Current"],
-                  tickLabelStyle: {
-                    fontSize: 12,
-                  },
-                }]}
-                grid={{ vertical: true, horizontal: true }}
-              />
-            </Paper>
-
-            {/* Sales Volume Chart */}
-            <Paper
-              sx={{
-                p: 3,
-                backgroundColor: "rgba(255,255,255,0.12)",
-                width: 600,
-                height: 300
-              }}
-            >
-              <Typography variant="h6" sx={{ fontWeight: "bold", mb: 2 }}>
-                Sales Volume (ETH)
-              </Typography>
-              <BarChart
-                height={200}
-                xAxis={[{ 
-                  data: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"], 
-                  scaleType: "band" 
-                }]}
-                series={[
-                  {
-                    data: generateTrendData(stats.totalRevenue, 6).map(val => val / 10),
-                    color: "#2196f3",
-                  },
-                ]}
-                grid={{ vertical: true, horizontal: true }}
-              />
-            </Paper>
-
-            {/* Transactions Table */}
-            <Paper
-              sx={{
-                p: 3,
-                backgroundColor: "rgba(255,255,255,0.12)",
-                maxWidth: 580,
-                width: '100%'
-              }}
-            >
-              <Typography variant="h6" sx={{ fontWeight: "bold", mb: 2 }}>
-                Recent Transactions
-              </Typography>
-              <Box sx={{ height: 300, width: "100%" }}>
-                <StyledDataGrid
-                  rows={transformedTransactions}
-                  columns={transactionColumns}
-                  pageSize={5}
-                  getRowClassName={(params) => {
-                    if (params.row.type === 'Purchase') {
-                      return "eth-positive";
-                    }
-                    return "";
-                  }}
-                />
-              </Box>
-            </Paper>
+                          {/* Only render chart if we have valid data */}
+                          {trendData && trendData.length > 0 && (
+                              <Box sx={{ flex: 1, display: 'flex', alignItems: 'flex-end', mt: 2 }}>
+                                  <LineChart
+                                      width={350}
+                                      height={150}
+                                      series={[
+                                          {
+                                              data: trendData,
+                                              color: item.color,
+                                              curve: "linear",
+                                              showMark: false,
+                                              area: true,
+                                          },
+                                      ]}
+                                      xAxis={[{ 
+                                          scaleType: "point", 
+                                          data: Array.from({length: trendData.length}, (_, i) => i + 1),
+                                      }]}
+                                      yAxis={[{ hideTooltip: true }]}
+                                      grid={{ horizontal: true, vertical: false }}
+                                      margin={{ left: 10, right: 10, top: 10, bottom: 10 }}
+                                      sx={{
+                                          '& .MuiAreaElement-root': {
+                                              fill: `${item.color}20`,
+                                          },
+                                      }}
+                                  />
+                              </Box>
+                          )}
+                      </Paper>
+                  );
+              })}
           </Stack>
-        )}
+      )}
 
         {tabValue === 1 && (
           <Stack spacing={3}>
