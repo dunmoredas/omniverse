@@ -1,0 +1,20 @@
+# omniverse-blockchain/contracts/omniverse_nft/Cargo.toml
+[package]
+name = "omniverse_nft_contract"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = "21.7.1"
+
+[dev-dependencies]
+soroban-sdk = { version = "21.7.1", features = ["testutils"] }
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+lto = true
+panic = "abort"

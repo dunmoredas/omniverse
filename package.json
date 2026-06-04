@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "@stellar/typescript-wallet-sdk": "^3.0.1"
+  }
+}

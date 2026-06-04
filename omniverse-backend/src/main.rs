@@ -1,6 +1,7 @@
 // omniverse-backend/src/main.rs
 
 mod database;
+mod blockchain;
 
 use actix_web::{web, App, HttpServer, HttpResponse, Responder};
 use actix_cors::Cors;
@@ -17,7 +18,7 @@ use std::env;
 use std::fs;
 use std::path::Path;
 use std::io::Write;
-
+use crate::blockchain::{SorobanClient, MintNFTRequest};
 
 // Helper function to safely format owner address
 fn format_owner_address(owner_id: &str) -> String {
@@ -226,8 +227,8 @@ async fn create_nft(
     let asset_type = nft_data.asset_type.as_deref().unwrap_or("image");
     let model_url = nft_data.model_url.as_deref().unwrap_or("");
     let is_3d = nft_data.is_3d;
-
-    println!("🔧 DEBUG: NFT data received for creation - asset_type: {}, model_url: {:?}, is_3d: {}", asset_type, nft_data.model_url, is_3d);
+    
+    println!("🔧 DEBUG: NFT data - asset_type: {}, model_url: {}, is_3d: {}", asset_type, model_url, is_3d);
     
     // 1. Ensure user exists
     println!("🔧 DEBUG: Ensuring user {} exists...", user_id);
@@ -251,8 +252,8 @@ async fn create_nft(
     }
     
     // 2. Insert NFT with all fields (including 3D)
-    println!("🔧 DEBUG: Inserting NFT with 3D data. Model URL to bind: {:?}", model_url);
-    match sqlx::query(
+    println!("🔧 DEBUG: Inserting NFT with 3D data...");
+    let insert_result = sqlx::query(
         "INSERT INTO nfts (id, name, description, image_url, price_amount, price_currency, creator_id, owner_id, is_listed, asset_type, model_url, is_3d) 
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     )
@@ -269,7 +270,9 @@ async fn create_nft(
     .bind(model_url)
     .bind(is_3d)
     .execute(pool.get_ref())
-    .await {
+    .await;
+    
+    match insert_result {
         Ok(result) => {
             println!("✅ INSERT successful! Rows affected: {}", result.rows_affected());
             
@@ -288,11 +291,42 @@ async fn create_nft(
                 "is_3d": is_3d
             });
             
-            HttpResponse::Created().json(ApiResponse::success(response_data, "NFT created successfully"))
+            return HttpResponse::Created().json(ApiResponse::success(response_data, "NFT created successfully"));
         }
         Err(e) => {
             println!("❌ INSERT failed with error: {}", e);
-            HttpResponse::InternalServerError().json(ApiResponse::error(&format!("Failed to create NFT: {}", e)))
+            return HttpResponse::InternalServerError().json(ApiResponse::error(&format!("Failed to create NFT: {}", e)));
+        }
+    }
+}
+
+async fn mint_test_nft(
+    req: web::Json<MintNFTRequest>,
+) -> HttpResponse {
+    println!("🎨 Minting test NFT from frontend...");
+    
+    let client = SorobanClient::new();
+    
+    match client.mint_nft(MintNFTRequest {
+        to: req.to.clone(),
+        name: req.name.clone(),
+        description: req.description.clone(),
+        image_url: req.image_url.clone(),
+        model_url: req.model_url.clone(),
+        royalty_percent: req.royalty_percent,
+    }).await {
+        Ok(result) => {
+            HttpResponse::Ok().json(ApiResponse::success(
+                serde_json::json!({
+                    "token_id": result.token_id,
+                    "transaction_id": result.transaction_id,
+                    "message": "NFT minted on Stellar Soroban testnet!"
+                }),
+                "NFT minted successfully"
+            ))
+        }
+        Err(e) => {
+            HttpResponse::InternalServerError().json(ApiResponse::error(&e))
         }
     }
 }
@@ -862,6 +896,7 @@ async fn main() -> std::io::Result<()> {
             .route("/api/nfts/delete", web::post().to(delete_nft))
             .route("/api/upload-3d-model", web::post().to(upload_3d_model))
             .route("/debug/schema", web::get().to(check_schema))
+            .route("/api/mint-test-nft", web::post().to(mint_test_nft))
     })
     .bind("127.0.0.1:8080")?
     .run()
